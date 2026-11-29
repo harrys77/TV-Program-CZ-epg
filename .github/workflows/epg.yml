@@ -33,13 +33,6 @@ jobs:
           cd grabber
           npm install --no-audit --no-fund
           ls sites/m.tv.sms.cz sites/mujtvprogram.cz || true
-          grep -c '<channel ' sites/m.tv.sms.cz/m.tv.sms.cz.channels.xml sites/mujtvprogram.cz/mujtvprogram.cz.channels.xml || true
-
-      - name: Program z m.tv.sms.cz
-        continue-on-error: true
-        run: |
-          cd grabber
-          npm run grab --- --channels=sites/m.tv.sms.cz/m.tv.sms.cz.channels.xml --days=7 --maxConnections=6 --output=../sms.xml
 
       - name: Program z mujtvprogram.cz
         continue-on-error: true
@@ -50,7 +43,7 @@ jobs:
       - name: Sloučit
         run: |
           ls -l *.xml || true
-          node merge.js guide.xml sms.xml mtp.xml
+          node merge.js guide.xml mtp.xml
           gzip -9 -k -f guide.xml
           ls -l guide.xml guide.xml.gz
 
