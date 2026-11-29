@@ -1,0 +1,63 @@
+name: Build EPG
+
+on:
+  schedule:
+    - cron: '23 3,15 * * *'
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/epg.yml'
+      - 'merge.js'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: epg
+  cancel-in-progress: true
+
+jobs:
+  epg:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Stáhnout generátor iptv-org/epg
+        run: |
+          git clone --depth 1 https://github.com/iptv-org/epg.git grabber
+          cd grabber
+          npm install --no-audit --no-fund
+          ls sites/m.tv.sms.cz sites/mujtvprogram.cz || true
+
+      - name: Program z m.tv.sms.cz
+        continue-on-error: true
+        run: |
+          cd grabber
+          npm run grab --- --site=m.tv.sms.cz --days=7 --maxConnections=6 --output=../sms.xml
+
+      - name: Program z mujtvprogram.cz
+        continue-on-error: true
+        run: |
+          cd grabber
+          npm run grab --- --site=mujtvprogram.cz --days=7 --maxConnections=6 --output=../mtp.xml
+
+      - name: Sloučit
+        run: |
+          ls -l *.xml || true
+          node merge.js guide.xml sms.xml mtp.xml
+          gzip -9 -k -f guide.xml
+          ls -l guide.xml guide.xml.gz
+
+      - name: Publikovat
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --cleanup-tag -y || true
+          gh release create latest guide.xml.gz guide.xml \
+            --title "EPG $(date -u +%F' '%H:%M) UTC" \
+            --notes-file stats.txt
